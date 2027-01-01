@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Tethered">
+    <meta name="theme-color" content="#09090d">
+    <title>Tethered — Blind Concept Walls</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/canvas-confetti/1.6.0/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Dancing+Script:wght@700&display=swap');
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #09090d; color: #f4f4f5; overflow-x: hidden; }
+        .font-logo { font-family: 'Dancing Script', cursive; }
+        .glass { background: rgba(16, 16, 22, 0.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.08); }
+        .safe-top { padding-top: max(0.85rem, env(safe-area-inset-top, 16px)); }
+        .safe-bottom { padding-bottom: max(0.85rem, env(safe-area-inset-bottom, 16px)); }
+        @keyframes pulseRing { 0% { transform: scale(0.8); opacity: 0.7; } 100% { transform: scale(2.2); opacity: 0; } }
+        .radar-ring { animation: pulseRing 2s cubic-bezier(0.2, 0.8, 0.2, 1) infinite; }
+    </style>
+</head>
+<body class="min-h-[100dvh] flex flex-col">
+
+    <!-- 1. ZERO-LOGIN LOBBY SCREEN -->
+    <section id="screen-lobby" class="flex-1 flex flex-col items-center justify-center p-5 safe-top safe-bottom relative overflow-hidden">
+        <div class="absolute -top-28 left-1/2 -translate-x-1/2 w-80 h-80 bg-red-500/20 rounded-full blur-[110px] pointer-events-none"></div>
+
+        <div class="w-full max-w-md space-y-6 relative z-10 text-center">
+            <div>
+                <span class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] uppercase tracking-widest text-red-300">
+                    <span id="auth-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="auth-status-text">Connecting...</span>
+                </span>
+                <h1 class="font-logo text-5xl sm:text-6xl mt-3">
+                    <span class="text-white">Teth</span><span class="text-red-500">ered</span>
+                </h1>
+                <p class="text-xs sm:text-sm text-zinc-400 mt-1">
+                    Get paired with a stranger. Co-build a Concept Wall in 60 seconds. Lock it if you vibe.
+                </p>
+            </div>
+
+            <!-- Category Picker -->
+            <div class="glass p-4 rounded-3xl space-y-3 text-left">
+                <p class="text-[10px] uppercase font-bold tracking-wider text-zinc-400">1. Choose a Wall Topic</p>
+                <div class="grid grid-cols-2 gap-2" id="category-grid">
+                    <button type="button" onclick="selectCategory('Travel', '✈️')" data-cat="Travel" class="cat-btn p-3 rounded-2xl border border-red-500 bg-red-500/15 text-left transition-all">
+                        <span class="text-lg">✈️</span>
+                        <p class="text-xs font-bold text-white mt-1">Travel</p>
+                        <p class="text-[10px] text-zinc-400">Dream trips & spots</p>
+                    </button>
+                    <button type="button" onclick="selectCategory('Food', '🍜')" data-cat="Food" class="cat-btn p-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 text-left transition-all">
+                        <span class="text-lg">🍜</span>
+                        <p class="text-xs font-bold text-white mt-1">Food</p>
+                        <p class="text-[10px] text-zinc-400">Late-night & cafes</p>
+                    </button>
+                    <button type="button" onclick="selectCategory('Dating', '💘')" data-cat="Dating" class="cat-btn p-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 text-left transition-all">
+                        <span class="text-lg">💘</span>
+                        <p class="text-xs font-bold text-white mt-1">Dating</p>
+                        <p class="text-[10px] text-zinc-400">Date ideas & takes</p>
+                    </button>
+                    <button type="button" onclick="selectCategory('Content', '🎬')" data-cat="Content" class="cat-btn p-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 text-left transition-all">
+                        <span class="text-lg">🎬</span>
+                        <p class="text-xs font-bold text-white mt-1">Content Ideas</p>
+                        <p class="text-[10px] text-zinc-400">Reels, hooks & plots</p>
+                    </button>
+                </div>
+
+                <!-- Zero-Friction Alias -->
+                <div class="pt-2">
+                    <label class="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block mb-1">2. Your Temporary Alias</label>
+                    <input id="input-alias" type="text" maxlength="16" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-red-500">
+                </div>
+
+                <!-- Optional Cloudflare Turnstile Slot (renders only when TURNSTILE_SITE_KEY is set) -->
+                <div id="turnstile-slot" class="flex justify-center empty:hidden pt-1"></div>
+
+                <button type="button" id="btn-find-stranger" onclick="startBlindMatch()" class="w-full bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700 disabled:opacity-50 text-white font-bold py-3.5 rounded-2xl text-xs uppercase tracking-wider shadow-lg shadow-red-500/25 flex items-center justify-center space-x-2 active:scale-95 transition-all">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span>Tether With a Stranger</span>
+                </button>
+
+                <button type="button" id="btn-create-private" onclick="createPrivateWall()" class="w-full bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 border border-zinc-800 text-zinc-300 font-semibold py-2.5 rounded-xl text-[11px] transition-all">
+                    Or create a private wall & invite a friend
+                </button>
+            </div>
+
+            <div class="space-y-1">
+                <p class="text-[10px] text-zinc-500">
+                    No email. No phone number. Unlocked rooms auto-delete after 24 hours.
+                </p>
+                <p id="blocked-status-row" class="hidden text-[10px] text-zinc-500">
+                    <span id="blocked-count-text">0 blocked</span> •
+                    <button type="button" onclick="resetBlockedUsers()" class="text-red-400 hover:underline">Reset blocks</button>
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. SUSPENDED / BANNED SCREEN -->
+    <section id="screen-banned" class="hidden flex-1 flex flex-col items-center justify-center p-6 safe-top safe-bottom text-center">
+        <div class="glass w-full max-w-sm p-6 rounded-3xl border border-red-500/40 space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400 mx-auto">
+                <i data-lucide="shield-off" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h2 class="text-lg font-bold text-white">Access Suspended</h2>
+                <p id="ban-reason-text" class="text-xs text-zinc-400 mt-1 leading-relaxed">
+                    This session has been temporarily paused due to safety reports.
+                </p>
+            </div>
+            <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 text-[11px]">
+                <span class="text-zinc-500 block uppercase font-bold tracking-wider text-[9px]">Status</span>
+                <span id="ban-expiry-text" class="text-amber-300 font-semibold mt-0.5 block">Checking...</span>
+            </div>
+            <button type="button" onclick="recheckBanStatus()" class="w-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-semibold py-2.5 rounded-xl text-xs">
+                Re-check Status
+            </button>
+        </div>
+    </section>
+
+    <!-- 3. MATCHING RADAR SCREEN -->
+    <section id="screen-radar" class="hidden flex-1 flex flex-col items-center justify-center p-6 text-center space-y-6">
+        <div class="relative w-28 h-28 flex items-center justify-center">
+            <div class="absolute inset-0 rounded-full border-2 border-red-500/60 radar-ring"></div>
+            <div class="w-20 h-20 rounded-full bg-red-500/15 border border-red-500/40 flex items-center justify-center text-3xl">
+                <span id="radar-emoji">✈️</span>
+            </div>
+        </div>
+        <div>
+            <h2 class="text-lg font-bold text-white">Searching for a <span id="radar-cat" class="text-red-400">Travel</span> Stranger...</h2>
+            <p class="text-xs text-zinc-400 mt-1">Matching you with someone online right now.</p>
+        </div>
+        <div class="flex space-x-2">
+            <button type="button" onclick="cancelMatch()" class="px-4 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-300">Cancel</button>
+            <button type="button" onclick="createPrivateWall()" class="px-4 py-2 rounded-xl bg-red-500/20 border border-red-500/40 text-xs text-red-300 font-semibold">Start Solo & Invite Link</button>
+        </div>
+    </section>
+
+    <!-- 4. LIVE CONCEPT WALL SCREEN -->
+    <section id="screen-wall" class="hidden flex-1 flex flex-col h-[100dvh]">
+        <header class="glass px-3 py-2.5 safe-top flex items-center justify-between sticky top-0 z-30 gap-2">
+            <div class="flex items-center space-x-2 min-w-0">
+                <span id="wall-emoji" class="text-xl flex-shrink-0">✈️</span>
+                <div class="min-w-0">
+                    <div class="flex items-center space-x-1.5">
+                        <h3 id="wall-title" class="text-xs font-bold text-white truncate">Travel Wall</h3>
+                        <span id="lock-status-pill" class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 flex-shrink-0">Blind</span>
+                    </div>
+                    <p id="wall-sub" class="text-[10px] text-zinc-400 truncate">Live with Stranger</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-1 flex-shrink-0">
+                <button type="button" id="btn-lock-tether" onclick="requestLockTether()" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold flex items-center space-x-1 active:scale-95 disabled:opacity-50">
+                    <i data-lucide="lock" class="w-3 h-3"></i>
+                    <span id="btn-lock-text">Lock</span>
+                </button>
+                <button type="button" onclick="exportWallPoster()" title="Share 9:16 Poster" class="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 hover:text-white active:scale-95">
+                    <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" id="btn-report-block" onclick="openReportModal()" title="Report or Block" class="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-amber-400 hover:border-red-500/50 hover:text-red-400 active:scale-95">
+                    <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" onclick="skipToNext()" class="px-2.5 py-1.5 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-[11px] font-bold active:scale-95">
+                    Skip
+                </button>
+            </div>
+        </header>
+
+        <!-- Prompt Banner -->
+        <div class="px-4 py-2 bg-zinc-950 border-b border-zinc-900 flex items-center justify-between text-[11px]">
+            <span id="icebreaker-prompt" class="text-zinc-300 italic truncate">💡 Drop 3 underrated places you'd visit tomorrow.</span>
+            <button type="button" onclick="copyRoomLink()" class="text-red-400 font-semibold ml-2 whitespace-nowrap">Copy Link</button>
+        </div>
+
+        <!-- Ended Banner -->
+        <div id="ended-banner" class="hidden mx-3.5 mt-3 p-3 rounded-2xl bg-zinc-900/90 border border-zinc-700/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+            <span id="ended-banner-text" class="text-zinc-300">This tether has ended.</span>
+            <div class="flex space-x-2">
+                <button type="button" onclick="leaveToLobby()" class="px-3 py-1.5 rounded-xl bg-zinc-800 text-zinc-200 text-[11px] font-semibold">Lobby</button>
+                <button type="button" onclick="skipToNext()" class="px-3 py-1.5 rounded-xl bg-red-500 text-white text-[11px] font-bold">Find Next Stranger</button>
+            </div>
+        </div>
+
+        <!-- Live Concept Wall Grid -->
+        <main class="flex-1 overflow-y-auto p-3.5 sm:p-5">
+            <div id="wall-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-w-5xl mx-auto"></div>
+            <div id="wall-empty" class="text-center py-16 text-zinc-500 text-xs">
+                Drop the first card below to start co-building this wall.
+            </div>
+        </main>
+
+        <!-- Bottom Input Dock -->
+        <form onsubmit="dropConceptCard(event)" class="glass p-3 safe-bottom flex items-center space-x-2">
+            <input id="card-input" type="text" required maxlength="140" placeholder="Drop an idea onto the wall..." class="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-red-500 disabled:opacity-40">
+            <button id="btn-drop-card" type="submit" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center space-x-1 active:scale-95 disabled:opacity-40">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Drop</span>
+            </button>
+        </form>
+    </section>
+
+    <!-- 5. REPORT / BLOCK MODAL -->
+    <div id="modal-report" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass w-full max-w-sm rounded-3xl p-5 border border-red-500/30 space-y-4">
+            <div class="flex items-start justify-between">
+                <div class="flex items-center space-x-2">
+                    <div class="w-9 h-9 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400">
+                        <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Report or Block</h3>
+                        <p class="text-[10px] text-zinc-400">Keeps this space safe & anonymous</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeReportModal()" class="p-1 text-zinc-400 hover:text-white">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitReportAndExit(event)" class="space-y-3">
+                <div>
+                    <label class="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block mb-1">Reason</label>
+                    <select id="report-reason" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500">
+                        <option value="Spam or advertising">Spam or advertising</option>
+                        <option value="Harassment or abusive content">Harassment or abusive content</option>
+                        <option value="Sharing links or personal info">Sharing links or personal info</option>
+                        <option value="Inappropriate or explicit content">Inappropriate or explicit content</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block mb-1">Details (Optional)</label>
+                    <textarea id="report-details" rows="2" maxlength="300" placeholder="Briefly describe what happened..." class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500 resize-none"></textarea>
+                </div>
+
+                <label class="flex items-center space-x-2 text-xs text-zinc-300 cursor-pointer select-none">
+                    <input id="report-also-block" type="checkbox" checked class="accent-red-500 w-3.5 h-3.5">
+                    <span>Also block so we never match again</span>
+                </label>
+
+                <button type="submit" id="btn-submit-report" class="w-full bg-red-500 hover:bg-red-600 disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center space-x-1.5 active:scale-95">
+                    <i data-lucide="flag" class="w-3.5 h-3.5"></i>
+                    <span>Report & Leave Wall</span>
+                </button>
+            </form>
+
+            <div class="pt-1 border-t border-zinc-800/80 flex space-x-2">
+                <button type="button" onclick="blockOnlyAndExit()" class="flex-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-amber-300 font-semibold py-2 rounded-xl text-[11px] flex items-center justify-center space-x-1 active:scale-95">
+                    <i data-lucide="ban" class="w-3.5 h-3.5"></i>
+                    <span>Block Only</span>
+                </button>
+                <button type="button" onclick="closeReportModal()" class="flex-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 py-2 rounded-xl text-[11px]">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <canvas id="poster-canvas" width="1080" height="1920" class="hidden"></canvas>
+
+    <script>
+        // ================= CONFIG =================
+        // Anon (publishable) key is safe in frontend HTML once RLS is enabled.
+        // Never put a service_role key in GitHub or frontend code.
+        const SUPABASE_URL = "https://ngtceqzaotqiolzbtcam.supabase.co";
+        const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ndGNlcXphb3RxaW9semJ0Y2FtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAzMzc3OTgsImV4cCI6MjEwNTkxMzc5OH0.xiVjwtke1-vIY97ufiZ-uM46GlJviSzHJ3eX5GG8uck";
+
+        // Optional anti-bot upgrade: leave blank ("") to launch immediately.
+        // Only paste your Cloudflare Turnstile Site Key right before enabling
+        // CAPTCHA protection in Supabase > Settings > Authentication > Bot and Abuse Protection.
+        const TURNSTILE_SITE_KEY = "";
+
+        const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // ================= STATE =================
+        let sessionId = null;
+        let authPromise = null;
+        let turnstileWidgetId = null;
+        let radarPollTimer = null;
+
+        let myAlias = 'Orbit-' + Math.floor(100 + Math.random() * 899);
+        try {
+            const savedAlias = localStorage.getItem('bt_alias');
+            if (savedAlias) myAlias = savedAlias;
+        } catch (e) {}
+
+        let selectedCategory = 'Travel';
+        let selectedEmoji = '✈️';
+        let currentRoomId = null;
+        let currentRoom = null;
+        let wallCards = [];
+        let activeChannels = [];
+
+        const CAT_EMOJIS = {
+            Travel: '✈️',
+            Food: '🍜',
+            Dating: '💘',
+            Content: '🎬'
+        };
+
+        const PROMPTS = {
+            Travel: "💡 Drop 3 underrated places you'd visit tomorrow.",
+            Food: "🍜 Drop your ultimate 2 AM comfort food or hidden cafe.",
+            Dating: "💘 Drop a green-flag first date idea (no boring coffee).",
+            Content: "🎬 Drop a viral reel hook or storytelling concept."
+        };
+
+        // ================= OPTIONAL CLOUDFLARE TURNSTILE =================
+        function loadTurnstileScript() {
+            return new Promise((resolve, reject) => {
+                if (window.turnstile) return resolve();
+                const s = document.createElement('script');
+                s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+                s.async = true;
+                s.defer = true;
+                s.onload = () => resolve();
+                s.onerror = () => reject(new Error('Could not load Turnstile verification script.'));
+                document.head.appendChild(s);
+            });
+        }
+
+        async function getTurnstileToken() {
+            if (!TURNSTILE_SITE_KEY) return null;
+            await loadTurnstileScript();
+
+            return new Promise((resolve, reject) => {
+                const container = document.getElementById('turnstile-slot');
+                if (turnstileWidgetId !== null) {
+                    window.turnstile.remove(turnstileWidgetId);
+                    turnstileWidgetId = null;
+                }
+                container.innerHTML = '';
+
+                turnstileWidgetId = window.turnstile.render(container, {
+                    sitekey: TURNSTILE_SITE_KEY,
+                    theme: 'dark',
+                    callback: (token) => resolve(token),
+                    'error-callback': () => reject(new Error('Bot verification failed. Please retry.')),
+                    'expired-callback': () => reject(new Error('Bot verification expired. Please retry.')),
+                    'timeout-callback': () => reject(new Error('Bot verification timed out. Please retry.'))
+                });
+            });
+        }
+
+        // ================= ZERO-LOGIN ANONYMOUS AUTH =================
+        function setAuthBadge(state, text) {
+            const dot = document.getElementById('auth-dot');
+            const label = document.getElementById('auth-status-text');
+            if (!dot || !label) return;
+            label.innerText = text;
+            if (state === 'ready') {
+                dot.className = "w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse";
+            } else if (state === 'error') {
+                dot.className = "w-1.5 h-1.5 rounded-full bg-red-500";
+            } else {
+                dot.className = "w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse";
+            }
+        }
+
+        function ensureAuth() {
+            if (sessionId) return Promise.resolve(sessionId);
+            if (authPromise) return authPromise;
+
+            authPromise = (async () => {
+                setAuthBadge('loading', 'Connecting...');
+                const { data: sessionData, error: getErr } = await sb.auth.getSession();
+                if (getErr) throw getErr;
+
+                let session = sessionData?.session;
+                if (!session) {
+                    const captchaToken = await getTurnstileToken();
+                    const opts = captchaToken ? { options: { captchaToken } } : undefined;
+                    const { data: anonData, error: anonErr } = await sb.auth.signInAnonymously(opts);
+                    if (anonErr) {
+                        if (window.turnstile && turnstileWidgetId !== null) {
+                            window.turnstile.reset(turnstileWidgetId);
+                        }
+                        setAuthBadge('error', 'Setup needed');
+                        throw new Error(
+                            anonErr.message || "Enable Anonymous Sign-Ins in Supabase > Authentication > Sign In / Providers."
+                        );
+                    }
+                    session = anonData?.session;
+                }
+
+                if (!session?.user?.id) {
+                    setAuthBadge('error', 'Auth unavailable');
+                    throw new Error("Could not establish anonymous session.");
+                }
+
+                sessionId = session.user.id;
+                if (sb.realtime && session.access_token) {
+                    sb.realtime.setAuth(session.access_token);
+                }
+
+                setAuthBadge('ready', 'No Signup • Anonymous • Live');
+                refreshBlockedCount();
+                return sessionId;
+            })().catch(err => {
+                authPromise = null;
+                setAuthBadge('error', 'Offline / Auth Error');
+                throw err;
+            });
+
+            return authPromise;
+        }
+
+        sb.auth.onAuthStateChange((_event, session) => {
+            if (session?.access_token && sb.realtime) {
+                sb.realtime.setAuth(session.access_token);
+            }
+        });
+
+        // ================= BAN CHECK UI =================
+        function showBannedScreen(reason, expiresAt) {
+            clearChannels();
+            document.getElementById('ban-reason-text').innerText =
+                reason || "This session has been suspended due to safety violations.";
+
+            const expEl = document.getElementById('ban-expiry-text');
+            if (expiresAt) {
+                const expDate = new Date(expiresAt);
+                expEl.innerText = `Suspended until ${expDate.toLocaleString()}`;
+            } else {
+                expEl.innerText = "Permanent suspension";
+            }
+            showScreen('screen-banned');
+        }
+
+        async function checkBanStatusAndRedirect() {
+            const { data, error } = await sb.rpc('check_my_ban_status');
+            if (!error && data?.banned) {
+                showBannedScreen(data.reason, data.expires_at);
+                return true;
+            }
+            return false;
+        }
+
+        async function recheckBanStatus() {
+            try {
+                await ensureAuth();
+                const isBanned = await checkBanStatusAndRedirect();
+                if (!isBanned) {
+                    showScreen('screen-lobby');
+                }
+            } catch (err) {
+                alert(`Could not check status: ${err.message}`);
+            }
+        }
+
+        // ================= BOOT =================
+        window.addEventListener('DOMContentLoaded', async () => {
+            document.getElementById('input-alias').value = myAlias;
+            if (window.lucide) lucide.createIcons();
+
+            try {
+                await ensureAuth();
+                const isBanned = await checkBanStatusAndRedirect();
+                if (isBanned) return;
+
+                const urlRoom = new URLSearchParams(window.location.search).get('room');
+                if (urlRoom) await joinExistingRoom(urlRoom);
+            } catch (err) {
+                alert(`Connection error: ${err.message}`);
+            }
+        });
+
+        function showScreen(id) {
+            ['screen-lobby', 'screen-banned', 'screen-radar', 'screen-wall'].forEach(s => {
+                document.getElementById(s).classList.toggle('hidden', s !== id);
+            });
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function selectCategory(cat, emoji) {
+            selectedCategory = cat;
+            selectedEmoji = emoji || CAT_EMOJIS[cat] || '✨';
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                const active = btn.dataset.cat === cat;
+                btn.className = active
+                    ? "cat-btn p-3 rounded-2xl border border-red-500 bg-red-500/15 text-left transition-all"
+                    : "cat-btn p-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 text-left transition-all";
+            });
+        }
+
+        function clearChannels() {
+            if (radarPollTimer) {
+                clearInterval(radarPollTimer);
+                radarPollTimer = null;
+            }
+            activeChannels.forEach(ch => sb.removeChannel(ch));
+            activeChannels = [];
+        }
+
+        function cleanAlias() {
+            const raw = document.getElementById('input-alias').value.trim();
+            myAlias = (raw || myAlias || 'Orbit').slice(0, 16);
+            document.getElementById('input-alias').value = myAlias;
+            try { localStorage.setItem('bt_alias', myAlias); } catch (e) {}
+            return myAlias;
+        }
+
+        async function refreshBlockedCount() {
+            if (!sessionId) return;
+            const row = document.getElementById('blocked-status-row');
+            const txt = document.getElementById('blocked-count-text');
+            if (!row || !txt) return;
+
+            const { count, error } = await sb
+                .from('blind_blocks')
+                .select('id', { count: 'exact', head: true });
+
+            if (!error && count > 0) {
+                row.classList.remove('hidden');
+                txt.innerText = `${count} blocked`;
+            } else {
+                row.classList.add('hidden');
+            }
+        }
+
+        async function resetBlockedUsers() {
+            if (!confirm("Clear your blocked list? Previously blocked strangers may match with you again.")) return;
+            try {
+                await ensureAuth();
+                const { error } = await sb.from('blind_blocks').delete().eq('blocker_id', sessionId);
+                if (error) throw error;
+                await refreshBlockedCount();
+            } catch (err) {
+                alert(`Could not clear blocks: ${err.message}`);
+            }
+        }
+
+        function getPartnerSessionId() {
+            if (currentRoom) {
+                const candidate = currentRoom.user_a === sessionId ? currentRoom.user_b : currentRoom.user_a;
+                if (candidate && candidate !== 'INVITE_OPEN' && candidate !== sessionId) return candidate;
+            }
+            const otherCard = wallCards.find(c => c.author_id && c.author_id !== sessionId);
+            return otherCard ? otherCard.author_id : null;
+        }
+
+        // ================= BLIND MATCHMAKING ENGINE (RPC + REALTIME + POLL FALLBACK) =================
+        async function checkQueueMatchOnce() {
+            if (!sessionId || currentRoomId) return;
+            const { data: qRow } = await sb
+                .from('blind_queue')
+                .select('room_id, category')
+                .eq('session_id', sessionId)
+                .maybeSingle();
+
+            if (qRow?.room_id) {
+                clearChannels();
+                await sb.from('blind_queue').delete().eq('session_id', sessionId);
+                await enterWall(qRow.room_id, qRow.category || selectedCategory);
+            }
+        }
+
+        async function startBlindMatch() {
+            const btn = document.getElementById('btn-find-stranger');
+            btn.disabled = true;
+
+            try {
+                await ensureAuth();
+                clearChannels();
+                const alias = cleanAlias();
+
+                document.getElementById('radar-cat').innerText = selectedCategory;
+                document.getElementById('radar-emoji').innerText = selectedEmoji;
+                showScreen('screen-radar');
+
+                const { data, error } = await sb.rpc('match_blind_partner', {
+                    p_category: selectedCategory,
+                    p_alias: alias
+                });
+
+                if (error) throw error;
+
+                if (data?.banned) {
+                    showBannedScreen(data.reason, data.expires_at);
+                    return;
+                }
+
+                if (data?.matched && data.room_id) {
+                    await enterWall(data.room_id, data.category || selectedCategory);
+                    return;
+                }
+
+                const qCh = sb.channel('queue_' + sessionId)
+                    .on('postgres_changes', {
+                        event: 'UPDATE',
+                        schema: 'public',
+                        table: 'blind_queue',
+                        filter: `session_id=eq.${sessionId}`
+                    }, async (payload) => {
+                        if (payload.new?.room_id) {
+                            clearChannels();
+                            await sb.from('blind_queue').delete().eq('session_id', sessionId);
+                            await enterWall(payload.new.room_id, payload.new.category || selectedCategory);
+                        }
+                    })
+                    .subscribe(async (status) => {
+                        if (status === 'SUBSCRIBED') await checkQueueMatchOnce();
+                    });
+
+                activeChannels.push(qCh);
+                // Backup polling every 4s in case mobile data drops WebSocket
+                radarPollTimer = setInterval(checkQueueMatchOnce, 4000);
+            } catch (err) {
+                alert(`Matchmaking failed: ${err.message}`);
+                showScreen('screen-lobby');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function cancelMatch() {
+            clearChannels();
+            try {
+                if (sessionId) await sb.from('blind_queue').delete().eq('session_id', sessionId);
+            } catch (e) {}
+            showScreen('screen-lobby');
+        }
+
+        function generateRoomId(prefix) {
+            if (window.crypto && crypto.randomUUID) {
+                return `${prefix}-${crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+            }
+            return `${prefix}-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+        }
+
+        async function createPrivateWall() {
+            const btn = document.getElementById('btn-create-private');
+            btn.disabled = true;
+
+            try {
+                await ensureAuth();
+                if (await checkBanStatusAndRedirect()) return;
+
+                clearChannels();
+                cleanAlias();
+                await sb.from('blind_queue').delete().eq('session_id', sessionId);
+
+                const roomId = generateRoomId('WALL');
+                const { error } = await sb.from('blind_rooms').insert([{
+                    id: roomId,
+                    category: selectedCategory,
+                    user_a: sessionId,
+                    user_b: 'INVITE_OPEN',
+                    is_locked: true,
+                    lock_a: false,
+                    lock_b: false,
+                    status: 'active'
+                }]);
+
+                if (error) throw error;
+                await enterWall(roomId, selectedCategory);
+            } catch (err) {
+                alert(`Could not create wall: ${err.message}`);
+                showScreen('screen-lobby');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function joinExistingRoom(roomId) {
+            try {
+                await ensureAuth();
+                const { data, error } = await sb.rpc('join_invite_room', { p_room_id: roomId });
+                if (error) throw error;
+
+                if (!data?.ok) {
+                    if (data?.error === 'banned') {
+                        showBannedScreen(data.reason, data.expires_at);
+                        return;
+                    }
+                    const msgMap = {
+                        not_found: "This wall no longer exists or has expired.",
+                        ended: "This wall has been closed.",
+                        room_full: "This private wall already has 2 people in it.",
+                        blocked: "You cannot join this wall."
+                    };
+                    alert(msgMap[data?.error] || "Could not join this wall.");
+                    window.history.replaceState({}, '', window.location.pathname);
+                    return;
+                }
+
+                const room = data.room;
+                selectedCategory = room.category;
+                selectedEmoji = CAT_EMOJIS[room.category] || '✨';
+                await enterWall(room.id, room.category);
+            } catch (err) {
+                alert(`Could not join wall: ${err.message}`);
+                window.history.replaceState({}, '', window.location.pathname);
+            }
+        }
+
+        // ================= LIVE CONCEPT WALL =================
+        function resetWallUI() {
+            const pill = document.getElementById('lock-status-pill');
+            const btnText = document.getElementById('btn-lock-text');
+            const lockBtn = document.getElementById('btn-lock-tether');
+            const endedBanner = document.getElementById('ended-banner');
+            const input = document.getElementById('card-input');
+            const dropBtn = document.getElementById('btn-drop-card');
+
+            pill.innerText = "Blind";
+            pill.className = "px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 flex-shrink-0";
+            btnText.innerText = "Lock";
+            lockBtn.disabled = false;
+            endedBanner.classList.add('hidden');
+            input.disabled = false;
+            dropBtn.disabled = false;
+            input.value = '';
+            wallCards = [];
+        }
+
+        async function enterWall(roomId, category) {
+            clearChannels();
+            resetWallUI();
+            currentRoomId = roomId;
+            selectedCategory = category;
+            selectedEmoji = CAT_EMOJIS[category] || '✨';
+
+            document.getElementById('wall-title').innerText = `${category} Wall`;
+            document.getElementById('wall-emoji').innerText = selectedEmoji;
+            document.getElementById('icebreaker-prompt').innerText = PROMPTS[category] || PROMPTS.Travel;
+            showScreen('screen-wall');
+
+            await fetchRoomState();
+            await fetchCards();
+
+            const cardCh = sb.channel('cards_' + roomId)
+                .on('postgres_changes', {
+                    event: '*',
+                    schema: 'public',
+                    table: 'blind_cards',
+                    filter: `room_id=eq.${roomId}`
+                }, () => fetchCards())
+                .subscribe();
+
+            const roomCh = sb.channel('room_' + roomId)
+                .on('postgres_changes', {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'blind_rooms',
+                    filter: `id=eq.${roomId}`
+                }, (payload) => applyRoomState(payload.new))
+                .subscribe();
+
+            activeChannels.push(cardCh, roomCh);
+        }
+
+        async function fetchRoomState() {
+            const { data } = await sb
+                .from('blind_rooms')
+                .select('*')
+                .eq('id', currentRoomId)
+                .maybeSingle();
+            if (data) applyRoomState(data);
+        }
+
+        function applyRoomState(data) {
+            currentRoom = data;
+
+            const pill = document.getElementById('lock-status-pill');
+            const btnText = document.getElementById('btn-lock-text');
+            const lockBtn = document.getElementById('btn-lock-tether');
+            const endedBanner = document.getElementById('ended-banner');
+            const input = document.getElementById('card-input');
+            const dropBtn = document.getElementById('btn-drop-card');
+            const sub = document.getElementById('wall-sub');
+
+            if (data.status === 'ended') {
+                pill.innerText = "Ended";
+                pill.className = "px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-zinc-800 text-zinc-400 border border-zinc-700 flex-shrink-0";
+                sub.innerText = "Wall closed";
+                lockBtn.disabled = true;
+                input.disabled = true;
+                dropBtn.disabled = true;
+                endedBanner.classList.remove('hidden');
+                return;
+            }
+
+            if (data.is_locked) {
+                pill.innerText = "Locked ❤️";
+                pill.className = "px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex-shrink-0";
+                btnText.innerText = "Locked";
+                lockBtn.disabled = true;
+                sub.innerText = data.user_b === 'INVITE_OPEN' ? "Share link to invite" : "Permanent shared wall";
+                window.history.replaceState({}, '', `?room=${currentRoomId}`);
+            } else if ((data.user_a === sessionId && data.lock_a) || (data.user_b === sessionId && data.lock_b)) {
+                btnText.innerText = "Waiting...";
+                lockBtn.disabled = true;
+                sub.innerText = "Live with Stranger";
+            } else {
+                btnText.innerText = "Lock";
+                lockBtn.disabled = false;
+                sub.innerText = "Live with Stranger";
+            }
+        }
+
+        async function fetchCards() {
+            const { data } = await sb
+                .from('blind_cards')
+                .select('*')
+                .eq('room_id', currentRoomId)
+                .order('created_at', { ascending: false });
+            wallCards = data || [];
+            renderWall();
+        }
+
+        function renderWall() {
+            const grid = document.getElementById('wall-grid');
+            const empty = document.getElementById('wall-empty');
+            grid.innerHTML = '';
+
+            empty.classList.toggle('hidden', wallCards.length > 0);
+            wallCards.forEach(c => {
+                const isMe = c.author_id === sessionId;
+                const el = document.createElement('div');
+                el.className = `glass p-4 rounded-2xl border ${isMe ? 'border-red-500/30' : 'border-amber-500/30'} space-y-2`;
+                el.innerHTML = `
+                    <div class="flex items-center justify-between text-[10px]">
+                        <span class="font-bold ${isMe ? 'text-red-400' : 'text-amber-300'}">${isMe ? 'You' : escapeHtml(c.author_alias || 'Stranger')}</span>
+                        <span class="text-zinc-500">${escapeHtml(selectedCategory)}</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-zinc-100 leading-relaxed break-words">${escapeHtml(c.content)}</p>
+                `;
+                grid.appendChild(el);
+            });
+        }
+
+        async function dropConceptCard(e) {
+            e.preventDefault();
+            if (currentRoom && currentRoom.status === 'ended') return;
+
+            const input = document.getElementById('card-input');
+            const dropBtn = document.getElementById('btn-drop-card');
+            const text = input.value.trim();
+            if (!text) return;
+
+            // Fast client-side check (also enforced server-side in RLS)
+            if (currentRoom && !currentRoom.is_locked && /(https?:\/\/|www\.|@[\w]+|\d{7,})/i.test(text)) {
+                alert("Links, handles, and phone numbers are blocked until both of you Lock Tether.");
+                return;
+            }
+
+            dropBtn.disabled = true;
+            const { error } = await sb.from('blind_cards').insert([{
+                room_id: currentRoomId,
+                author_id: sessionId,
+                author_alias: myAlias,
+                content: text
+            }]);
+            dropBtn.disabled = false;
+
+            if (error) {
+                const msg = String(error.message || '');
+                if (msg.includes('rate_limited')) {
+                    alert("Slow down — max 15 cards per minute.");
+                } else if (msg.includes('duplicate_card')) {
+                    alert("You already dropped that idea.");
+                } else if (await checkBanStatusAndRedirect()) {
+                    return;
+                } else {
+                    alert("Could not post card. Links, handles, and phone numbers are blocked in unlocked rooms, or this wall may have ended.");
+                }
+                return;
+            }
+            input.value = '';
+        }
+
+        async function requestLockTether() {
+            if (!currentRoom || currentRoom.is_locked || currentRoom.status === 'ended') return;
+            const wasLocked = currentRoom.is_locked;
+
+            const { data, error } = await sb.rpc('request_lock_tether', { p_room_id: currentRoomId });
+            if (error || !data?.ok) {
+                if (data?.error === 'banned') {
+                    await checkBanStatusAndRedirect();
+                    return;
+                }
+                alert("Could not update lock state.");
+                return;
+            }
+
+            applyRoomState(data.room);
+            if (!wasLocked && data.room?.is_locked && window.confetti) {
+                confetti({ particleCount: 70, spread: 80, origin: { y: 0.6 } });
+            }
+        }
+
+        // ================= REPORT & BLOCK ACTIONS =================
+        function openReportModal() {
+            const partnerId = getPartnerSessionId();
+            if (!partnerId) {
+                alert("No other user has joined this wall yet.");
+                return;
+            }
+            document.getElementById('report-details').value = '';
+            document.getElementById('report-also-block').checked = true;
+            document.getElementById('modal-report').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeReportModal() {
+            document.getElementById('modal-report').classList.add('hidden');
+        }
+
+        async function submitReportAndExit(e) {
+            e.preventDefault();
+            if (!currentRoomId) return closeReportModal();
+
+            const reason = document.getElementById('report-reason').value;
+            const details = document.getElementById('report-details').value.trim();
+            const shouldBlock = document.getElementById('report-also-block').checked;
+            const submitBtn = document.getElementById('btn-submit-report');
+            submitBtn.disabled = true;
+
+            try {
+                const { data, error } = await sb.rpc('submit_blind_report', {
+                    p_room_id: currentRoomId,
+                    p_reason: reason,
+                    p_details: details || null,
+                    p_also_block: shouldBlock
+                });
+                if (error || !data?.ok) throw new Error(error?.message || data?.error || "Failed to submit report");
+
+                closeReportModal();
+                alert(shouldBlock
+                    ? "Report submitted and user blocked. You won't be matched with them again."
+                    : "Report submitted. Thanks for keeping Tethered safe.");
+                await leaveToLobby();
+            } catch (err) {
+                alert(`Could not submit report: ${err.message}`);
+            } finally {
+                submitBtn.disabled = false;
+            }
+        }
+
+        async function blockOnlyAndExit() {
+            if (!currentRoomId) return closeReportModal();
+            try {
+                const { data, error } = await sb.rpc('block_blind_user', { p_room_id: currentRoomId });
+                if (error || !data?.ok) throw new Error(error?.message || data?.error || "Failed to block user");
+
+                closeReportModal();
+                alert("User blocked. You won't be matched with them again.");
+                await leaveToLobby();
+            } catch (err) {
+                alert(`Could not block user: ${err.message}`);
+            }
+        }
+
+        async function leaveToLobby() {
+            clearChannels();
+            try {
+                if (sessionId) await sb.from('blind_queue').delete().eq('session_id', sessionId);
+            } catch (e) {}
+            currentRoomId = null;
+            currentRoom = null;
+            wallCards = [];
+            window.history.replaceState({}, '', window.location.pathname);
+            await refreshBlockedCount();
+            showScreen('screen-lobby');
+        }
+
+        function skipToNext() {
+            clearChannels();
+            currentRoomId = null;
+            currentRoom = null;
+            wallCards = [];
+            window.history.replaceState({}, '', window.location.pathname);
+            startBlindMatch();
+        }
+
+        function copyRoomLink() {
+            const url = `${window.location.origin}${window.location.pathname}?room=${currentRoomId}`;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url)
+                    .then(() => alert("Wall link copied! Share it to co-build."))
+                    .catch(() => prompt("Copy this wall link:", url));
+            } else {
+                prompt("Copy this wall link:", url);
+            }
+        }
+
+        // ================= 9:16 SHAREABLE POSTER GENERATOR =================
+        function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+            const words = String(text).split(/\s+/);
+            let line = '';
+            let linesDrawn = 0;
+
+            for (let i = 0; i < words.length; i++) {
+                const testLine = line ? `${line} ${words[i]}` : words[i];
+                if (ctx.measureText(testLine).width > maxWidth && line) {
+                    ctx.fillText(line, x, y + linesDrawn * lineHeight);
+                    linesDrawn++;
+                    line = words[i];
+                    if (linesDrawn >= maxLines - 1) {
+                        const rest = [line, ...words.slice(i + 1)].join(' ');
+                        ctx.fillText(rest.length > 44 ? rest.slice(0, 41) + '...' : rest, x, y + linesDrawn * lineHeight);
+                        return;
+                    }
+                } else {
+                    line = testLine;
+                }
+            }
+            if (line) ctx.fillText(line, x, y + linesDrawn * lineHeight);
+        }
+
+        function exportWallPoster() {
+            const canvas = document.getElementById('poster-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#09090d';
+            ctx.fillRect(0, 0, 1080, 1920);
+
+            const grad = ctx.createRadialGradient(540, 120, 40, 540, 120, 520);
+            grad.addColorStop(0, 'rgba(239, 68, 68, 0.25)');
+            grad.addColorStop(1, 'rgba(9, 9, 13, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 1080, 600);
+
+            ctx.fillStyle = '#ef4444';
+            ctx.font = 'bold 64px sans-serif';
+            ctx.fillText(`Tethered • ${selectedCategory} Wall`, 80, 170);
+
+            ctx.fillStyle = '#a1a1aa';
+            ctx.font = '32px sans-serif';
+            ctx.fillText('Co-built anonymously on Tethered', 80, 230);
+
+            wallCards.slice(0, 6).forEach((c, i) => {
+                const y = 320 + i * 225;
+                ctx.fillStyle = '#181820';
+                ctx.fillRect(80, y, 920, 195);
+                ctx.fillStyle = c.author_id === sessionId ? '#ef4444' : '#f59e0b';
+                ctx.fillRect(80, y, 10, 195);
+
+                ctx.fillStyle = c.author_id === sessionId ? '#f87171' : '#fbbf24';
+                ctx.font = 'bold 28px sans-serif';
+                ctx.fillText(c.author_id === sessionId ? myAlias : (c.author_alias || 'Stranger'), 120, y + 52);
+
+                ctx.fillStyle = '#f4f4f5';
+                ctx.font = '34px sans-serif';
+                drawWrappedText(ctx, c.content, 120, y + 108, 845, 44, 2);
+            });
+
+            ctx.fillStyle = '#71717a';
+            ctx.font = '28px sans-serif';
+            ctx.fillText(window.location.host || 'Tethered', 80, 1810);
+            ctx.fillText(new Date().toLocaleDateString(), 800, 1810);
+
+            const link = document.createElement('a');
+            link.download = `tethered-${selectedCategory.toLowerCase()}-wall.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        }
+    </script>
+</body>
+</html>
