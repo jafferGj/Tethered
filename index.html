@@ -66,6 +66,12 @@
                     <span id="auth-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
                     <span id="auth-status-text">Connecting...</span>
                 </span>
+                <div class="mt-2">
+                    <span id="live-stats-pill" class="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-zinc-900/90 border border-zinc-800 text-[10px] text-zinc-300">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                        <span id="live-stats-text">Checking live activity...</span>
+                    </span>
+                </div>
                 <h1 class="font-logo text-5xl sm:text-6xl mt-3">
                     <span class="text-white">Teth</span><span class="text-red-500">ered</span>
                 </h1>
@@ -86,7 +92,17 @@
             <div class="glass p-4 rounded-3xl space-y-3 text-left">
                 <p class="text-[10px] uppercase font-bold tracking-wider text-zinc-400">1. Choose a Wall Topic</p>
                 <div class="grid grid-cols-2 gap-2" id="category-grid">
-                    <button type="button" onclick="selectCategory('Travel', '✈️')" data-cat="Travel" class="cat-btn p-3 rounded-2xl border border-red-500 bg-red-500/15 text-left transition-all">
+                    <button type="button" onclick="selectCategory('Any', '🎲')" data-cat="Any" class="cat-btn col-span-2 p-3 rounded-2xl border border-red-500 bg-red-500/15 flex items-center justify-between text-left transition-all">
+                        <div class="flex items-center space-x-2.5">
+                            <span class="text-xl">🎲</span>
+                            <div>
+                                <p class="text-xs font-bold text-white">Any Topic</p>
+                                <p class="text-[10px] text-zinc-300">Fastest match — pairs with anyone waiting</p>
+                            </div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full bg-red-500/20 border border-red-500/40 text-[9px] font-bold uppercase text-red-200 flex-shrink-0">Fastest</span>
+                    </button>
+                    <button type="button" onclick="selectCategory('Travel', '✈️')" data-cat="Travel" class="cat-btn p-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 text-left transition-all">
                         <span class="text-lg">✈️</span>
                         <p class="text-xs font-bold text-white mt-1">Travel</p>
                         <p class="text-[10px] text-zinc-400">Dream trips & spots</p>
@@ -110,14 +126,14 @@
 
                 <!-- Zero-Friction Alias -->
                 <div class="pt-1">
-                    <label class="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block mb-1">2. Your Temporary Alias</label>
+                    <label for="input-alias" class="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block mb-1">2. Your Temporary Alias</label>
                     <input id="input-alias" type="text" maxlength="16" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-red-500">
                 </div>
 
-                <!-- Optional 18+ Confirmation (persists in localStorage after first check) -->
+                <!-- 18+ Confirmation (persists in localStorage after first check) -->
                 <label class="flex items-start space-x-2 text-[11px] text-zinc-400 cursor-pointer select-none pt-0.5">
                     <input id="confirm-18" type="checkbox" onchange="onToggle18Confirm()" class="accent-red-500 w-3.5 h-3.5 mt-0.5 flex-shrink-0">
-                    <span>I confirm I am <strong class="text-zinc-200">18+</strong> and agree to the <button type="button" onclick="openInfoModal('terms')" class="text-red-400 underline">Rules</button> & <button type="button" onclick="openInfoModal('privacy')" class="text-red-400 underline">Privacy Policy</button>.</span>
+                    <span>I confirm I am <strong class="text-zinc-200">18+</strong> and agree to the <button type="button" onclick="event.preventDefault(); event.stopPropagation(); openInfoModal('terms')" class="text-red-400 underline">Rules</button> & <button type="button" onclick="event.preventDefault(); event.stopPropagation(); openInfoModal('privacy')" class="text-red-400 underline">Privacy Policy</button>.</span>
                 </label>
 
                 <!-- Optional Cloudflare Turnstile Slot (renders only when TURNSTILE_SITE_KEY is set) -->
@@ -182,11 +198,11 @@
         <div class="relative w-28 h-28 flex items-center justify-center">
             <div class="absolute inset-0 rounded-full border-2 border-red-500/60 radar-ring"></div>
             <div class="w-20 h-20 rounded-full bg-red-500/15 border border-red-500/40 flex items-center justify-center text-3xl">
-                <span id="radar-emoji">✈️</span>
+                <span id="radar-emoji">🎲</span>
             </div>
         </div>
         <div>
-            <h2 class="text-lg font-bold text-white">Searching for a <span id="radar-cat" class="text-red-400">Travel</span> Stranger...</h2>
+            <h2 class="text-lg font-bold text-white">Searching <span id="radar-cat" class="text-red-400">across Any Topic</span>...</h2>
             <p class="text-xs text-zinc-400 mt-1">Matching you with someone online right now.</p>
         </div>
         <div class="flex space-x-2">
@@ -328,7 +344,7 @@
 
             <form onsubmit="submitReportAndExit(event)" class="space-y-3">
                 <div>
-                    <label class="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block mb-1">Reason</label>
+                    <label for="report-reason" class="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block mb-1">Reason</label>
                     <select id="report-reason" class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500">
                         <option value="Spam or advertising">Spam or advertising</option>
                         <option value="Harassment or abusive content">Harassment or abusive content</option>
@@ -339,7 +355,7 @@
                 </div>
 
                 <div>
-                    <label class="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block mb-1">Details (Optional)</label>
+                    <label for="report-details" class="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block mb-1">Details (Optional)</label>
                     <textarea id="report-details" rows="2" maxlength="300" placeholder="Briefly describe what happened..." class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500 resize-none"></textarea>
                 </div>
 
@@ -454,7 +470,7 @@
     <script>
         // ================= CONFIG =================
         // Anon (publishable) key is safe in frontend HTML with RLS enabled.
-        // Never put a service_role key in GitHub or frontend code.
+        // Do not place a service_role key in GitHub or frontend code.
         const SUPABASE_URL = "https://ngtceqzaotqiolzbtcam.supabase.co";
         const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ndGNlcXphb3RxaW9semJ0Y2FtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAzMzc3OTgsImV4cCI6MjEwNTkxMzc5OH0.xiVjwtke1-vIY97ufiZ-uM46GlJviSzHJ3eX5GG8uck";
 
@@ -465,8 +481,11 @@
 
         // ================= CONSTANTS =================
         const SPRINT_DURATION_MS = 60 * 1000;
+        const CONCRETE_CATEGORIES = ['Travel', 'Food', 'Dating', 'Content'];
+        const REACTION_EMOJIS = ['❤️', '😂', '🔥', '👍', '😮', '💀'];
 
         const CAT_EMOJIS = {
+            Any: '🎲',
             Travel: '✈️',
             Food: '🍜',
             Dating: '💘',
@@ -510,8 +529,8 @@
                 html: `
                     <p><strong class="text-white">No personal contact info collected:</strong> Tethered does not ask for your email address, phone number, password, or social accounts.</p>
                     <p><strong class="text-white">Anonymous session ID:</strong> Your browser uses Supabase Anonymous Auth to create a random session UUID so database security rules can keep your rooms isolated from other users.</p>
-                    <p><strong class="text-white">Data retention & auto-deletion:</strong> Unlocked blind walls and their cards are automatically deleted after 24 hours. Matchmaking queue entries clear after 2 hours. Only walls mutually locked by both users remain saved.</p>
-                    <p><strong class="text-white">Live indicators:</strong> Typing indicators, disconnect alerts, prompts, and the 60-second sprint timer run ephemerally over Realtime Broadcast/Presence and are not stored in the database.</p>
+                    <p><strong class="text-white">Data retention & auto-deletion:</strong> Unlocked blind walls, their cards, and reactions are automatically deleted after 24 hours. Matchmaking queue entries clear after 2 hours. Only walls mutually locked by both users remain saved.</p>
+                    <p><strong class="text-white">Live indicators & activity counter:</strong> Typing indicators, disconnect alerts, prompts, and the 60-second sprint timer run ephemerally over Realtime Broadcast/Presence and are not stored in the database. The lobby counter returns aggregate totals only—no user or room IDs.</p>
                     <p><strong class="text-white">Safety reports:</strong> When someone files a report, a private snapshot of the wall cards is stored for moderation review only and auto-purged (7 days after resolution, or 30 days max). Local storage saves only your display alias, 18+ flag, and sound preference.</p>
                 `
             },
@@ -529,9 +548,10 @@
                 title: "Frequently Asked Questions",
                 html: `
                     <p><strong class="text-white">Is it really anonymous?</strong><br>Yes. You pick a temporary alias and get matched using a random anonymous browser session—no email or phone required.</p>
+                    <p><strong class="text-white">What does "Any Topic" do?</strong><br>Any Topic puts you in the fastest wildcard queue so you match with whoever is online first, regardless of category. If a stranger picked a specific topic, you join theirs; if both picked Any Topic, a topic is picked randomly.</p>
                     <p><strong class="text-white">What does "Lock Tether" do?</strong><br>When both users tap Lock, your temporary wall becomes a permanent shared link you can revisit anytime, and the link/handle filter lifts for that locked room.</p>
-                    <p><strong class="text-white">What happens after the 60-second sprint?</strong><br>The timer celebrates what you built and lets you Lock, Share a 9:16 poster, add +60s, or jump to the next stranger. It will never stop you mid-sentence.</p>
-                    <p><strong class="text-white">Why are links blocked?</strong><br>Blocking URLs, @handles, and phone numbers in unlocked rooms keeps bots and unsolicited self-promo out until both people actually choose to Lock.</p>
+                    <p><strong class="text-white">What happens after the 60-second sprint?</strong><br>The timer celebrates what you built and lets you Lock, Share a 9:16 poster, add +60s, or jump to the next stranger. It keeps the wall open so you aren't cut off mid-sentence.</p>
+                    <p><strong class="text-white">Why are links blocked?</strong><br>Blocking URLs, @handles, and phone numbers in unlocked rooms keeps bots and unsolicited self-promo out until both people choose to Lock.</p>
                     <p><strong class="text-white">How do I save the poster on iPhone/Android?</strong><br>Tap Share Poster, then either press and hold the preview image to save to Photos or tap "Share to Stories / Apps".</p>
                 `
             }
@@ -542,6 +562,7 @@
         let authPromise = null;
         let turnstileWidgetId = null;
         let radarPollTimer = null;
+        let liveStatsTimer = null;
         let pendingInviteRoomId = null;
 
         let myAlias = 'Orbit-' + Math.floor(100 + Math.random() * 899);
@@ -553,11 +574,17 @@
             if (savedSound === 'off') soundEnabled = false;
         } catch (e) {}
 
-        let selectedCategory = 'Travel';
-        let selectedEmoji = '✈️';
+        // preferredCategory stays as the user's lobby pick; selectedCategory tracks the active room's concrete topic
+        let preferredCategory = 'Any';
+        let preferredEmoji = '🎲';
+        let selectedCategory = 'Any';
+        let selectedEmoji = '🎲';
+
         let currentRoomId = null;
         let currentRoom = null;
         let wallCards = [];
+        let cardReactions = [];
+        let pendingReactionKeys = new Set();
         let activeChannels = [];
         let liveRoomChannel = null;
 
@@ -586,6 +613,15 @@
 
         // Audio context (unlocked on first user gesture)
         let audioCtx = null;
+
+        // ================= HELPERS =================
+        function pickRandomConcreteCategory() {
+            return CONCRETE_CATEGORIES[Math.floor(Math.random() * CONCRETE_CATEGORIES.length)];
+        }
+
+        function resolveConcreteCategory(cat) {
+            return (cat && CONCRETE_CATEGORIES.includes(cat)) ? cat : pickRandomConcreteCategory();
+        }
 
         // ================= SOUND & HAPTICS =================
         function unlockAudio() {
@@ -681,6 +717,39 @@
 
         function closeInfoModal() {
             document.getElementById('modal-info').classList.add('hidden');
+        }
+
+        // ================= LIVE ONLINE COUNTER (SAFE AGGREGATE RPC) =================
+        async function fetchLiveStats() {
+            const label = document.getElementById('live-stats-text');
+            if (!label) return;
+            try {
+                const { data, error } = await sb.rpc('get_live_stats');
+                if (error || !data) return;
+
+                const online = Number(data.online || 0);
+                const waiting = Number(data.waiting || 0);
+                const walls = Number(data.active_walls || 0);
+
+                if (online <= 0) {
+                    label.innerText = 'Lobby open • Be the first live';
+                } else if (waiting > 0 && walls > 0) {
+                    label.innerText = `${online} online • ${waiting} waiting • ${walls} live`;
+                } else if (waiting > 0) {
+                    label.innerText = `${online} online • ${waiting} waiting now`;
+                } else {
+                    label.innerText = `${online} online • ${walls} active wall${walls === 1 ? '' : 's'}`;
+                }
+            } catch (e) {}
+        }
+
+        function startLiveStatsPolling() {
+            fetchLiveStats();
+            if (liveStatsTimer) clearInterval(liveStatsTimer);
+            liveStatsTimer = setInterval(() => {
+                const lobbyVisible = !document.getElementById('screen-lobby').classList.contains('hidden');
+                if (!document.hidden && lobbyVisible) fetchLiveStats();
+            }, 30000);
         }
 
         // ================= OPTIONAL CLOUDFLARE TURNSTILE =================
@@ -820,6 +889,7 @@
                 const isBanned = await checkBanStatusAndRedirect();
                 if (!isBanned) {
                     showScreen('screen-lobby');
+                    fetchLiveStats();
                 }
             } catch (err) {
                 alert(`Could not check status: ${err.message}`);
@@ -828,6 +898,7 @@
 
         // ================= BOOT =================
         window.addEventListener('DOMContentLoaded', async () => {
+            startLiveStatsPolling();
             document.getElementById('input-alias').value = myAlias;
             try {
                 if (localStorage.getItem('bt_18_confirmed') === '1') {
@@ -879,13 +950,19 @@
         }
 
         function selectCategory(cat, emoji) {
-            selectedCategory = cat;
-            selectedEmoji = emoji || CAT_EMOJIS[cat] || '✨';
+            preferredCategory = cat;
+            preferredEmoji = emoji || CAT_EMOJIS[cat] || '✨';
+            selectedCategory = preferredCategory;
+            selectedEmoji = preferredEmoji;
             document.querySelectorAll('.cat-btn').forEach(btn => {
                 const active = btn.dataset.cat === cat;
+                const isAny = btn.dataset.cat === 'Any';
+                const base = isAny
+                    ? 'cat-btn col-span-2 p-3 rounded-2xl border flex items-center justify-between text-left transition-all'
+                    : 'cat-btn p-3 rounded-2xl border text-left transition-all';
                 btn.className = active
-                    ? "cat-btn p-3 rounded-2xl border border-red-500 bg-red-500/15 text-left transition-all"
-                    : "cat-btn p-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 text-left transition-all";
+                    ? `${base} border-red-500 bg-red-500/15`
+                    : `${base} border-zinc-800 bg-zinc-900/60`;
             });
         }
 
@@ -954,7 +1031,7 @@
             return otherCard ? otherCard.author_id : null;
         }
 
-        // ================= BLIND MATCHMAKING ENGINE (RPC + REALTIME + POLL FALLBACK) =================
+        // ================= BLIND MATCHMAKING ENGINE (RPC + WILDCARD + REALTIME + POLL FALLBACK) =================
         async function checkQueueMatchOnce() {
             if (!sessionId || currentRoomId) return;
             const { data: qRow } = await sb
@@ -967,7 +1044,8 @@
                 clearChannels();
                 await sb.from('blind_queue').delete().eq('session_id', sessionId);
                 playChime('match');
-                await enterWall(qRow.room_id, qRow.category || selectedCategory);
+                const resolvedCat = resolveConcreteCategory(qRow.category);
+                await enterWall(qRow.room_id, resolvedCat);
             }
         }
 
@@ -981,12 +1059,13 @@
                 clearChannels();
                 const alias = cleanAlias();
 
-                document.getElementById('radar-cat').innerText = selectedCategory;
-                document.getElementById('radar-emoji').innerText = selectedEmoji;
+                document.getElementById('radar-cat').innerText =
+                    preferredCategory === 'Any' ? 'across Any Topic' : `for a ${preferredCategory} Stranger`;
+                document.getElementById('radar-emoji').innerText = preferredEmoji;
                 showScreen('screen-radar');
 
                 const { data, error } = await sb.rpc('match_blind_partner', {
-                    p_category: selectedCategory,
+                    p_category: preferredCategory,
                     p_alias: alias
                 });
 
@@ -999,7 +1078,8 @@
 
                 if (data?.matched && data.room_id) {
                     playChime('match');
-                    await enterWall(data.room_id, data.category || selectedCategory);
+                    const resolvedCat = resolveConcreteCategory(data.category);
+                    await enterWall(data.room_id, resolvedCat);
                     return;
                 }
 
@@ -1014,7 +1094,8 @@
                             clearChannels();
                             await sb.from('blind_queue').delete().eq('session_id', sessionId);
                             playChime('match');
-                            await enterWall(payload.new.room_id, payload.new.category || selectedCategory);
+                            const resolvedCat = resolveConcreteCategory(payload.new.category);
+                            await enterWall(payload.new.room_id, resolvedCat);
                         }
                     })
                     .subscribe(async (status) => {
@@ -1026,6 +1107,7 @@
             } catch (err) {
                 alert(`Matchmaking failed: ${err.message}`);
                 showScreen('screen-lobby');
+                fetchLiveStats();
             } finally {
                 btn.disabled = false;
             }
@@ -1036,7 +1118,10 @@
             try {
                 if (sessionId) await sb.from('blind_queue').delete().eq('session_id', sessionId);
             } catch (e) {}
+            selectedCategory = preferredCategory;
+            selectedEmoji = preferredEmoji;
             showScreen('screen-lobby');
+            fetchLiveStats();
         }
 
         function generateRoomId(prefix) {
@@ -1059,10 +1144,14 @@
                 cleanAlias();
                 await sb.from('blind_queue').delete().eq('session_id', sessionId);
 
+                const roomCategory = preferredCategory === 'Any'
+                    ? pickRandomConcreteCategory()
+                    : preferredCategory;
+
                 const roomId = generateRoomId('WALL');
                 const { error } = await sb.from('blind_rooms').insert([{
                     id: roomId,
-                    category: selectedCategory,
+                    category: roomCategory,
                     user_a: sessionId,
                     user_b: 'INVITE_OPEN',
                     is_locked: true,
@@ -1072,10 +1161,11 @@
                 }]);
 
                 if (error) throw error;
-                await enterWall(roomId, selectedCategory);
+                await enterWall(roomId, roomCategory);
             } catch (err) {
                 alert(`Could not create wall: ${err.message}`);
                 showScreen('screen-lobby');
+                fetchLiveStats();
             } finally {
                 btn.disabled = false;
             }
@@ -1104,10 +1194,8 @@
                 }
 
                 const room = data.room;
-                selectedCategory = room.category;
-                selectedEmoji = CAT_EMOJIS[room.category] || '✨';
                 playChime('match');
-                await enterWall(room.id, room.category);
+                await enterWall(room.id, resolveConcreteCategory(room.category));
             } catch (err) {
                 alert(`Could not join wall: ${err.message}`);
                 window.history.replaceState({}, '', window.location.pathname);
@@ -1320,7 +1408,6 @@
             document.getElementById('partner-left-banner').classList.add('hidden');
             updateHeaderStatus();
 
-            // Share current prompt & sprint clock so late joiner stays in sync
             if (liveRoomChannel && (currentPromptTs > 0 || sprintEndsAt)) {
                 liveRoomChannel.send({
                     type: 'broadcast',
@@ -1333,7 +1420,6 @@
                 });
             }
 
-            // Auto-start 60s sprint once both strangers connect in an unlocked blind room
             if (!wasConnected && currentRoom && !currentRoom.is_locked && currentRoom.status === 'active' && !sprintEndsAt) {
                 if (currentRoom.user_a === sessionId) {
                     startOrRestartSprint(true);
@@ -1357,7 +1443,6 @@
                 const meta = Array.isArray(state[otherKey]) ? state[otherKey][0] : null;
                 handlePartnerPresent(meta?.alias);
             } else if (partnerConnected) {
-                // 2.5s debounce prevents false alarms on brief mobile signal drops
                 if (partnerLeaveTimer) clearTimeout(partnerLeaveTimer);
                 partnerLeaveTimer = setTimeout(() => {
                     partnerConnected = false;
@@ -1437,6 +1522,8 @@
             dropBtn.disabled = false;
             input.value = '';
             wallCards = [];
+            cardReactions = [];
+            pendingReactionKeys.clear();
 
             partnerConnected = false;
             partnerEverJoined = false;
@@ -1454,18 +1541,19 @@
             clearChannels();
             resetWallUI();
             currentRoomId = roomId;
-            selectedCategory = category;
-            selectedEmoji = CAT_EMOJIS[category] || '✨';
+            selectedCategory = resolveConcreteCategory(category);
+            selectedEmoji = CAT_EMOJIS[selectedCategory] || '✨';
 
-            document.getElementById('wall-title').innerText = `${category} Wall`;
+            document.getElementById('wall-title').innerText = `${selectedCategory} Wall`;
             document.getElementById('wall-emoji').innerText = selectedEmoji;
             renderPrompt();
             showScreen('screen-wall');
 
             await fetchRoomState();
             await fetchCards();
+            await fetchReactions();
 
-            // Multiplex Postgres changes + Presence + Broadcast on ONE room channel
+            // Multiplex Postgres changes + Reactions + Presence + Broadcast on ONE room channel
             liveRoomChannel = sb.channel('room_live_' + roomId, {
                 config: {
                     presence: { key: sessionId },
@@ -1484,6 +1572,12 @@
                 fetchCards();
             })
             .on('postgres_changes', {
+                event: '*',
+                schema: 'public',
+                table: 'blind_card_reactions',
+                filter: `room_id=eq.${roomId}`
+            }, () => fetchReactions())
+            .on('postgres_changes', {
                 event: 'UPDATE',
                 schema: 'public',
                 table: 'blind_rooms',
@@ -1496,6 +1590,7 @@
                 }
             })
             .on('presence', { event: 'leave' }, () => handlePresenceSync())
+            .on('broadcast', { event: 'reaction_sync' }, () => fetchReactions())
             .on('broadcast', { event: 'typing' }, ({ payload }) => {
                 showPartnerTyping(!!payload?.isTyping, payload?.alias);
             })
@@ -1581,6 +1676,7 @@
                 endedBanner.classList.remove('hidden');
                 if (sprintInterval) { clearInterval(sprintInterval); sprintInterval = null; }
                 updateHeaderStatus();
+                if (wallCards.length > 0) renderWall();
                 return;
             }
 
@@ -1603,6 +1699,7 @@
         }
 
         async function fetchCards() {
+            if (!currentRoomId) return;
             const { data } = await sb
                 .from('blind_cards')
                 .select('*')
@@ -1612,14 +1709,84 @@
             renderWall();
         }
 
+        async function fetchReactions() {
+            if (!currentRoomId) return;
+            const { data, error } = await sb
+                .from('blind_card_reactions')
+                .select('card_id, user_id, emoji')
+                .eq('room_id', currentRoomId);
+            if (!error) {
+                cardReactions = data || [];
+                renderWall();
+            }
+        }
+
+        async function toggleReaction(cardId, emoji) {
+            if (!currentRoomId || !sessionId || currentRoom?.status === 'ended') return;
+            const key = `${cardId}:${emoji}`;
+            if (pendingReactionKeys.has(key)) return;
+            pendingReactionKeys.add(key);
+
+            const existing = cardReactions.some(
+                r => Number(r.card_id) === Number(cardId) && r.user_id === sessionId && r.emoji === emoji
+            );
+
+            try {
+                if (existing) {
+                    const { error } = await sb
+                        .from('blind_card_reactions')
+                        .delete()
+                        .eq('card_id', cardId)
+                        .eq('user_id', sessionId)
+                        .eq('emoji', emoji);
+                    if (error) throw error;
+                } else {
+                    const { error } = await sb
+                        .from('blind_card_reactions')
+                        .insert([{
+                            card_id: cardId,
+                            room_id: currentRoomId,
+                            user_id: sessionId,
+                            emoji
+                        }]);
+                    if (error) throw error;
+                    playChime('card');
+                }
+
+                await fetchReactions();
+                if (liveRoomChannel) {
+                    liveRoomChannel.send({
+                        type: 'broadcast',
+                        event: 'reaction_sync',
+                        payload: { cardId }
+                    });
+                }
+            } catch (err) {
+                if (await checkBanStatusAndRedirect()) return;
+                alert('Could not update reaction.');
+            } finally {
+                pendingReactionKeys.delete(key);
+            }
+        }
+
         function renderWall() {
             const grid = document.getElementById('wall-grid');
             const empty = document.getElementById('wall-empty');
             grid.innerHTML = '';
 
             empty.classList.toggle('hidden', wallCards.length > 0);
+            const isEnded = currentRoom?.status === 'ended';
+
             wallCards.forEach(c => {
                 const isMe = c.author_id === sessionId;
+                const cardIdNum = Number(c.id);
+                const reactionButtons = REACTION_EMOJIS.map(emoji => {
+                    const matching = cardReactions.filter(r => Number(r.card_id) === cardIdNum && r.emoji === emoji);
+                    const count = matching.length;
+                    const mine = matching.some(r => r.user_id === sessionId);
+                    return `<button type="button" ${isEnded ? 'disabled' : ''} onclick="toggleReaction(${cardIdNum}, '${emoji}')" class="px-1.5 py-0.5 rounded-full text-[11px] border transition-all active:scale-95 disabled:opacity-40 ${mine ? 'bg-red-500/20 border-red-500/50 text-white' : count > 0 ? 'bg-zinc-800 border-zinc-700 text-zinc-200' : 'bg-zinc-900/70 border-zinc-800/80 text-zinc-400 hover:border-zinc-700'}">${emoji}${count > 0 ? ` <span class="font-mono text-[10px]">${count}</span>` : ''}</button>`;
+                }).join('');
+
                 const el = document.createElement('div');
                 el.className = `glass p-4 rounded-2xl border ${isMe ? 'border-red-500/30' : 'border-amber-500/30'} space-y-2`;
                 el.innerHTML = `
@@ -1628,6 +1795,7 @@
                         <span class="text-zinc-500">${escapeHtml(selectedCategory)}</span>
                     </div>
                     <p class="text-xs sm:text-sm text-zinc-100 leading-relaxed break-words">${escapeHtml(c.content)}</p>
+                    <div class="flex flex-wrap gap-1 pt-1 border-t border-zinc-800/60">${reactionButtons}</div>
                 `;
                 grid.appendChild(el);
             });
@@ -1674,7 +1842,6 @@
 
             input.value = '';
             playChime('card');
-            // Auto-start 60s timer on first card if still idle on a blind room
             if (!sprintEndsAt && currentRoom && !currentRoom.is_locked) {
                 startOrRestartSprint(true);
             }
@@ -1772,9 +1939,14 @@
             currentRoomId = null;
             currentRoom = null;
             wallCards = [];
+            cardReactions = [];
+            pendingReactionKeys.clear();
+            selectedCategory = preferredCategory;
+            selectedEmoji = preferredEmoji;
             window.history.replaceState({}, '', window.location.pathname);
             await refreshBlockedCount();
             showScreen('screen-lobby');
+            fetchLiveStats();
         }
 
         async function skipToNext() {
@@ -1784,13 +1956,14 @@
             currentRoomId = null;
             currentRoom = null;
             wallCards = [];
+            cardReactions = [];
+            pendingReactionKeys.clear();
             window.history.replaceState({}, '', window.location.pathname);
             startBlindMatch(true);
         }
 
         function getShareUrl() {
             const base = `${window.location.origin}${window.location.pathname}`;
-            // Only share room URL when the wall is locked; blind unlocked rooms stay private to the pair
             if (currentRoom && currentRoom.is_locked && currentRoomId) {
                 return `${base}?room=${currentRoomId}`;
             }
@@ -1885,11 +2058,9 @@
             const canvas = document.getElementById('poster-canvas');
             const ctx = canvas.getContext('2d');
 
-            // Base background
             ctx.fillStyle = '#09090d';
             ctx.fillRect(0, 0, 1080, 1920);
 
-            // Ambient corner glows
             const glowA = ctx.createRadialGradient(220, 180, 30, 220, 180, 560);
             glowA.addColorStop(0, 'rgba(239, 68, 68, 0.28)');
             glowA.addColorStop(1, 'rgba(9, 9, 13, 0)');
@@ -1902,7 +2073,6 @@
             ctx.fillStyle = glowB;
             ctx.fillRect(0, 1100, 1080, 820);
 
-            // Status Pill
             ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
             fillRoundedRect(ctx, 80, 96, 360, 52, 26);
             ctx.fillStyle = '#fca5a5';
@@ -1910,7 +2080,6 @@
             const pillLabel = currentRoom?.is_locked ? 'LOCKED TETHER WALL' : 'BLIND CONCEPT WALL';
             ctx.fillText(pillLabel, 114, 130);
 
-            // Brand Title
             ctx.fillStyle = '#ffffff';
             ctx.font = 'bold 74px sans-serif';
             ctx.fillText('Teth', 80, 240);
@@ -1918,7 +2087,6 @@
             ctx.fillStyle = '#ef4444';
             ctx.fillText('ered', 80 + tethWidth, 240);
 
-            // Subtitle
             ctx.fillStyle = '#e4e4e7';
             ctx.font = 'bold 38px sans-serif';
             ctx.fillText(`${selectedEmoji} ${selectedCategory} Wall`, 80, 304);
@@ -1927,7 +2095,6 @@
             ctx.font = '26px sans-serif';
             ctx.fillText('Co-built anonymously with a stranger in 60s', 80, 348);
 
-            // Cards (up to 6 shown cleanly)
             const shown = wallCards.slice(0, 6);
             shown.forEach((c, i) => {
                 const isMe = c.author_id === sessionId;
@@ -1953,7 +2120,6 @@
                 ctx.fillText(`+ ${wallCards.length - 6} more idea${wallCards.length - 6 === 1 ? '' : 's'} on this wall`, 80, 1715);
             }
 
-            // Footer CTA Stamp
             ctx.fillStyle = 'rgba(255,255,255,0.08)';
             ctx.fillRect(80, 1760, 920, 2);
 
@@ -1968,7 +2134,6 @@
             const dWidth = ctx.measureText(dateStr).width;
             ctx.fillText(dateStr, 1000 - dWidth, 1825);
 
-            // Render to Blob -> Preview img + optional native Web Share
             cleanupPosterObjectUrl();
             const fileName = `tethered-${selectedCategory.toLowerCase()}-wall.png`;
             const previewImg = document.getElementById('poster-preview-img');
