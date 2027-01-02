@@ -529,7 +529,7 @@
                 html: `
                     <p><strong class="text-white">No personal contact info collected:</strong> Tethered does not ask for your email address, phone number, password, or social accounts.</p>
                     <p><strong class="text-white">Anonymous session ID:</strong> Your browser uses Supabase Anonymous Auth to create a random session UUID so database security rules can keep your rooms isolated from other users.</p>
-                    <p><strong class="text-white">Data retention & auto-deletion:</strong> Unlocked blind walls, their cards, and reactions are automatically deleted after 24 hours. Matchmaking queue entries clear after 2 hours. Only walls mutually locked by both users remain saved.</p>
+                    <p><strong class="text-white">Data retention & auto-deletion:</strong> Unlocked blind walls, their cards, and reactions are automatically deleted after 24 hours. Inactive matchmaking queue entries clear automatically. Only walls mutually locked by both users remain saved.</p>
                     <p><strong class="text-white">Live indicators & activity counter:</strong> Typing indicators, disconnect alerts, prompts, and the 60-second sprint timer run ephemerally over Realtime Broadcast/Presence and are not stored in the database. The lobby counter returns aggregate totals only—no user or room IDs.</p>
                     <p><strong class="text-white">Safety reports:</strong> When someone files a report, a private snapshot of the wall cards is stored for moderation review only and auto-purged (7 days after resolution, or 30 days max). Local storage saves only your display alias, 18+ flag, and sound preference.</p>
                 `
@@ -559,9 +559,13 @@
 
         // ================= STATE =================
         let sessionId = null;
+        let currentAccessToken = null;
         let authPromise = null;
         let turnstileWidgetId = null;
         let radarPollTimer = null;
+        let lastQueueTouchAt = 0;
+        let waitingOnRadar = false;
+        let enteringRoom = false;
         let liveStatsTimer = null;
         let pendingInviteRoomId = null;
 
@@ -574,7 +578,7 @@
             if (savedSound === 'off') soundEnabled = false;
         } catch (e) {}
 
-        // preferredCategory stays as the user's lobby pick; selectedCategory tracks the active room's concrete topic
+        // preferredCategory preserves lobby selection; selectedCategory holds the active room's concrete topic
         let preferredCategory = 'Any';
         let preferredEmoji = '🎲';
         let selectedCategory = 'Any';
@@ -836,6 +840,7 @@
                 }
 
                 sessionId = session.user.id;
+                currentAccessToken = session.access_token || null;
                 if (sb.realtime && session.access_token) {
                     sb.realtime.setAuth(session.access_token);
                 }
@@ -853,6 +858,7 @@
         }
 
         sb.auth.onAuthStateChange((_event, session) => {
+            currentAccessToken = session?.access_token || null;
             if (session?.access_token && sb.realtime) {
                 sb.realtime.setAuth(session.access_token);
             }
@@ -896,7 +902,7 @@
             }
         }
 
-        // ================= BOOT =================
+        // ================= BOOT & LIFECYCLE =================
         window.addEventListener('DOMContentLoaded', async () => {
             startLiveStatsPolling();
             document.getElementById('input-alias').value = myAlias;
@@ -929,8 +935,28 @@
             }
         });
 
-        window.addEventListener('pagehide', () => {
-            sendLeavingSignal('disconnect');
+        window.addEventListener('pagehide', (event) => {
+            if (liveRoomChannel) {
+                sendLeavingSignal('disconnect');
+            }
+            if (waitingOnRadar && !event.persisted && sessionId && currentAccessToken) {
+                try {
+                    fetch(`${SUPABASE_URL}/rest/v1/blind_queue?session_id=eq.${encodeURIComponent(sessionId)}`, {
+                        method: 'DELETE',
+                        keepalive: true,
+                        headers: {
+                            apikey: SUPABASE_KEY,
+                            Authorization: `Bearer ${currentAccessToken}`
+                        }
+                    }).catch(() => {});
+                } catch (e) {}
+            }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && waitingOnRadar && !currentRoomId) {
+                checkQueueMatchOnce();
+            }
         });
 
         async function joinPendingInvite() {
@@ -967,6 +993,7 @@
         }
 
         function clearChannels() {
+            waitingOnRadar = false;
             if (radarPollTimer) { clearInterval(radarPollTimer); radarPollTimer = null; }
             if (partnerLeaveTimer) { clearTimeout(partnerLeaveTimer); partnerLeaveTimer = null; }
             if (partnerTypingHideTimer) { clearTimeout(partnerTypingHideTimer); partnerTypingHideTimer = null; }
@@ -1031,9 +1058,22 @@
             return otherCard ? otherCard.author_id : null;
         }
 
-        // ================= BLIND MATCHMAKING ENGINE (RPC + WILDCARD + REALTIME + POLL FALLBACK) =================
+        // ================= BLIND MATCHMAKING ENGINE (RPC + WILDCARD + HEARTBEAT) =================
+        async function completeQueueMatch(roomId, category) {
+            if (enteringRoom || currentRoomId) return;
+            enteringRoom = true;
+            try {
+                clearChannels();
+                await sb.from('blind_queue').delete().eq('session_id', sessionId);
+                playChime('match');
+                await enterWall(roomId, resolveConcreteCategory(category));
+            } finally {
+                enteringRoom = false;
+            }
+        }
+
         async function checkQueueMatchOnce() {
-            if (!sessionId || currentRoomId) return;
+            if (!sessionId || !waitingOnRadar || enteringRoom || currentRoomId) return;
             const { data: qRow } = await sb
                 .from('blind_queue')
                 .select('room_id, category')
@@ -1041,11 +1081,10 @@
                 .maybeSingle();
 
             if (qRow?.room_id) {
-                clearChannels();
-                await sb.from('blind_queue').delete().eq('session_id', sessionId);
-                playChime('match');
-                const resolvedCat = resolveConcreteCategory(qRow.category);
-                await enterWall(qRow.room_id, resolvedCat);
+                await completeQueueMatch(qRow.room_id, qRow.category || selectedCategory);
+            } else if (Date.now() - lastQueueTouchAt > 30000) {
+                lastQueueTouchAt = Date.now();
+                await sb.rpc('touch_blind_queue');
             }
         }
 
@@ -1057,6 +1096,7 @@
             try {
                 await ensureAuth();
                 clearChannels();
+                enteringRoom = false;
                 const alias = cleanAlias();
 
                 document.getElementById('radar-cat').innerText =
@@ -1078,10 +1118,12 @@
 
                 if (data?.matched && data.room_id) {
                     playChime('match');
-                    const resolvedCat = resolveConcreteCategory(data.category);
-                    await enterWall(data.room_id, resolvedCat);
+                    await enterWall(data.room_id, resolveConcreteCategory(data.category));
                     return;
                 }
+
+                waitingOnRadar = true;
+                lastQueueTouchAt = Date.now();
 
                 const qCh = sb.channel('queue_' + sessionId)
                     .on('postgres_changes', {
@@ -1091,11 +1133,7 @@
                         filter: `session_id=eq.${sessionId}`
                     }, async (payload) => {
                         if (payload.new?.room_id) {
-                            clearChannels();
-                            await sb.from('blind_queue').delete().eq('session_id', sessionId);
-                            playChime('match');
-                            const resolvedCat = resolveConcreteCategory(payload.new.category);
-                            await enterWall(payload.new.room_id, resolvedCat);
+                            await completeQueueMatch(payload.new.room_id, payload.new.category || selectedCategory);
                         }
                     })
                     .subscribe(async (status) => {
@@ -1105,6 +1143,7 @@
                 activeChannels.push(qCh);
                 radarPollTimer = setInterval(checkQueueMatchOnce, 4000);
             } catch (err) {
+                waitingOnRadar = false;
                 alert(`Matchmaking failed: ${err.message}`);
                 showScreen('screen-lobby');
                 fetchLiveStats();
@@ -1553,8 +1592,8 @@
             await fetchCards();
             await fetchReactions();
 
-            // Multiplex Postgres changes + Reactions + Presence + Broadcast on ONE room channel
-            liveRoomChannel = sb.channel('room_live_' + roomId, {
+            // Multiplex Postgres changes + Broadcast fallbacks + Presence on ONE room channel
+            const activeLiveCh = sb.channel('room_live_' + roomId, {
                 config: {
                     presence: { key: sessionId },
                     broadcast: { self: false }
@@ -1566,7 +1605,11 @@
                 table: 'blind_cards',
                 filter: `room_id=eq.${roomId}`
             }, (payload) => {
-                if (payload.eventType === 'INSERT' && payload.new?.author_id !== sessionId) {
+                if (
+                    payload.eventType === 'INSERT' &&
+                    payload.new?.author_id !== sessionId &&
+                    !wallCards.some(c => Number(c.id) === Number(payload.new?.id))
+                ) {
                     playChime('card');
                 }
                 fetchCards();
@@ -1590,7 +1633,18 @@
                 }
             })
             .on('presence', { event: 'leave' }, () => handlePresenceSync())
+            .on('broadcast', { event: 'new_card' }, async () => {
+                const prevIds = new Set(wallCards.map(c => Number(c.id)));
+                await fetchCards();
+                const hasNewFromPartner = wallCards.some(
+                    c => c.author_id !== sessionId && !prevIds.has(Number(c.id))
+                );
+                if (hasNewFromPartner) {
+                    playChime('card');
+                }
+            })
             .on('broadcast', { event: 'reaction_sync' }, () => fetchReactions())
+            .on('broadcast', { event: 'room_sync' }, () => fetchRoomState())
             .on('broadcast', { event: 'typing' }, ({ payload }) => {
                 showPartnerTyping(!!payload?.isTyping, payload?.alias);
             })
@@ -1631,27 +1685,33 @@
                 updateHeaderStatus();
             })
             .subscribe(async (status) => {
-                if (status === 'SUBSCRIBED') {
+                if (status === 'SUBSCRIBED' && liveRoomChannel === activeLiveCh) {
                     try {
-                        await liveRoomChannel.track({
+                        await activeLiveCh.track({
                             user_id: sessionId,
                             alias: myAlias,
                             joined_at: Date.now()
                         });
                     } catch (e) {}
+                    // Catch anything posted during the WebSocket handshake
+                    await fetchRoomState();
+                    await fetchCards();
+                    await fetchReactions();
                 }
             });
 
-            activeChannels.push(liveRoomChannel);
+            liveRoomChannel = activeLiveCh;
+            activeChannels.push(activeLiveCh);
         }
 
         async function fetchRoomState() {
-            const { data } = await sb
+            if (!currentRoomId) return;
+            const { data, error } = await sb
                 .from('blind_rooms')
                 .select('*')
                 .eq('id', currentRoomId)
                 .maybeSingle();
-            if (data) applyRoomState(data);
+            if (!error && data) applyRoomState(data);
         }
 
         function applyRoomState(data) {
@@ -1700,13 +1760,15 @@
 
         async function fetchCards() {
             if (!currentRoomId) return;
-            const { data } = await sb
+            const { data, error } = await sb
                 .from('blind_cards')
                 .select('*')
                 .eq('room_id', currentRoomId)
                 .order('created_at', { ascending: false });
-            wallCards = data || [];
-            renderWall();
+            if (!error) {
+                wallCards = data || [];
+                renderWall();
+            }
         }
 
         async function fetchReactions() {
@@ -1842,6 +1904,14 @@
 
             input.value = '';
             playChime('card');
+            await fetchCards();
+            if (liveRoomChannel) {
+                liveRoomChannel.send({
+                    type: 'broadcast',
+                    event: 'new_card',
+                    payload: { author_id: sessionId }
+                });
+            }
             if (!sprintEndsAt && currentRoom && !currentRoom.is_locked) {
                 startOrRestartSprint(true);
             }
@@ -1862,6 +1932,13 @@
             }
 
             applyRoomState(data.room);
+            if (liveRoomChannel) {
+                liveRoomChannel.send({
+                    type: 'broadcast',
+                    event: 'room_sync',
+                    payload: { room_id: currentRoomId }
+                });
+            }
             if (!wasLocked && data.room?.is_locked && window.confetti) {
                 confetti({ particleCount: 70, spread: 80, origin: { y: 0.6 } });
             }
@@ -1903,6 +1980,14 @@
                 });
                 if (error || !data?.ok) throw new Error(error?.message || data?.error || "Failed to submit report");
 
+                if (liveRoomChannel) {
+                    liveRoomChannel.send({
+                        type: 'broadcast',
+                        event: 'room_sync',
+                        payload: { room_id: currentRoomId }
+                    });
+                }
+
                 closeReportModal();
                 alert(shouldBlock
                     ? "Report submitted and user blocked. You won't be matched with them again."
@@ -1920,6 +2005,14 @@
             try {
                 const { data, error } = await sb.rpc('block_blind_user', { p_room_id: currentRoomId });
                 if (error || !data?.ok) throw new Error(error?.message || data?.error || "Failed to block user");
+
+                if (liveRoomChannel) {
+                    liveRoomChannel.send({
+                        type: 'broadcast',
+                        event: 'room_sync',
+                        payload: { room_id: currentRoomId }
+                    });
+                }
 
                 closeReportModal();
                 alert("User blocked. You won't be matched with them again.");
